@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pong in TouchDesigner: how the loop works</title>
+<meta name="description" content="A plain-language walkthrough of a Pong game built in TouchDesigner with Python.">
+<style>
+:root{--bg:#fff;--ink:#222;--muted:#666;--line:#ddd;--code:#f5f5f5}
+@media(prefers-color-scheme:dark){:root{--bg:#181818;--ink:#e6e6e6;--muted:#999;--line:#333;--code:#222}}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.6 Georgia,serif}
+main{max-width:40rem;margin:0 auto;padding:3rem 1.25rem 4rem}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 1rem}
+h2{font-size:1.25rem;margin:2.5rem 0 .75rem}
+p,ol{margin:0 0 1rem}
+li{margin-bottom:.4rem}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.875rem}
+code{background:var(--code);padding:.1em .3em;border-radius:3px}
+pre{background:var(--code);padding:.75rem 1rem;overflow-x:auto;margin:0 0 1rem}
+pre code{padding:0;background:none}
+figure{margin:1.5rem 0}
+img,video{max-width:100%;height:auto;display:block}
+figcaption{font-size:.875rem;color:var(--muted);margin-top:.4rem}
+.missing{border:1px dashed var(--line);padding:1.5rem 1rem;text-align:center;color:var(--muted);font-size:.9rem}
+hr{border:0;border-top:1px solid var(--line);margin:2.5rem 0}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Pong in TouchDesigner</h1>
+<p>The game is a loop that runs once per frame. Each frame it reads inputs, updates some numbers, checks for events, and draws from those numbers. Nothing is "animated" in the usual sense: Python only changes values, and TouchDesigner redraws.</p>
+
+<figure>
+  <video controls muted loop playsinline preload="metadata" poster="assets/gameplay-poster.jpg">
+    <source src="assets/gameplay.mp4" type="video/mp4">
+  </video>
+  <figcaption>Gameplay.</figcaption>
+</figure>
+
+<h2>State</h2>
+<p>One dictionary holds ball position and velocity, both paddle positions, scores, and whether the game is running.</p>
+<pre><code>parent().store('g', dict(bx=0, by=0, vx=0.6, vy=0.35,
+                         p1=0, p2=0, s1=0, s2=0, running=True))</code></pre>
+<p>It is saved with <code>store</code> and loaded with <code>fetch</code>, because a script's local variables vanish after every frame. Both axes run from -1 to 1.</p>
+<figure>
+  <img src="assets/network.png" alt="The TouchDesigner network">
+  <figcaption>The TouchDesigner network.</figcaption>
+</figure>
+
+<h2>The frame loop</h2>
+<p>The Execute DAT calls <code>onFrameStart</code> at the start of every frame. Each call does the same steps in order:</p>
+<ol>
+  <li>Load the state.</li>
+  <li>Read inputs (sliders, hand positions, gestures, the Running toggle).</li>
+  <li>Move each paddle part of the way toward its target. This smooths out jittery hand tracking.</li>
+  <li>Move the ball if the game is running.</li>
+  <li>Check collisions and scoring.</li>
+  <li>Save the state.</li>
+  <li>Copy the numbers into the Rectangle TOPs' center and size so they get drawn.</li>
+</ol>
+<pre><code>g['p1'] += (target - g['p1']) * k
+g['bx'] += g['vx'] * speed * dt</code></pre>
+<p>Multiplying by <code>dt</code> keeps the ball's speed the same at any frame rate.</p>
+
+<h2>Collisions and scoring</h2>
+<p>These are just <code>if</code> statements comparing numbers.</p>
+<p><strong>Walls.</strong> If the ball's y goes beyond ±1, flip the vertical velocity.</p>
+<pre><code>if abs(g['by']) &gt; 1:
+    g['vy'] = -g['vy']</code></pre>
+<p><strong>Paddles.</strong> A hit counts when the ball has reached the paddle's x position, is within the paddle's height, and is moving toward it.</p>
+<pre><code>if g['bx'] &lt; -px and abs(g['by'] - g['p1']) &lt; ph and g['vx'] &lt; 0:</code></pre>
+<p>The <code>vx &lt; 0</code> check stops one hit from registering on several frames in a row. On a hit, the horizontal velocity flips and gets a bit faster, and the vertical velocity shifts depending on where the ball landed.</p>
+<p><strong>Scoring.</strong> If the ball passes ±1.1 on x, the other player scores and the ball resets to the center.</p>
+<figure>
+  <img src="assets/collision-diagram.png" alt="Diagram of a paddle hit">
+  <figcaption>Where a paddle hit is detected.</figcaption>
+</figure>
+
+<h2>Events</h2>
+<p>On each hit or score, the script calls <code>fire(...)</code>, which pulses a Constant CHOP. The audio chain reacts and plays a sound.</p>
+
+<h2>Inputs</h2>
+<p>Hand tracking, and sliders all feed numbers into the same state. Hand height sets a paddle target.</p>
+<figure>
+  <img src="assets/hand-tracking.png" alt="Hand tracking controlling a paddle">
+  <figcaption>Hand tracking driving a paddle.</figcaption>
+</figure>
+
+<hr>
+<p>In short: read inputs, update state, handle events, draw from state. </p>
+
+</main>
+<script>
+/* If a media file is missing, show a plain note naming the file to add. */
+document.querySelectorAll('figure').forEach(function(f){
+  var el=f.querySelector('img,video'),s=el.querySelector('source'),
+      src=(s||el).getAttribute('src');
+  function miss(){
+    if(f.querySelector('.missing'))return;
+    var d=document.createElement('div');d.className='missing';
+    d.textContent='Add file: '+src;el.replaceWith(d);
+  }
+  (s||el).addEventListener('error',miss);
+});
+</script>
+</body>
+</html>

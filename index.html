@@ -73,10 +73,6 @@ g['bx'] += g['vx'] * speed * dt</code></pre>
 <pre><code>if g['bx'] &lt; -px and abs(g['by'] - g['p1']) &lt; ph and g['vx'] &lt; 0:</code></pre>
 <p>The <code>vx &lt; 0</code> check stops one hit from registering on several frames in a row. On a hit, the horizontal velocity flips and gets a bit faster, and the vertical velocity shifts depending on where the ball landed.</p>
 <p><strong>Scoring.</strong> If the ball passes ±1.1 on x, the other player scores and the ball resets to the center.</p>
-<figure>
-  <img src="assets/collision-diagram.png" alt="Diagram of a paddle hit">
-  <figcaption>Where a paddle hit is detected.</figcaption>
-</figure>
 
 <h2>Events</h2>
 <p>On each hit or score, the script calls <code>fire(...)</code>, which pulses a Constant CHOP. The audio chain reacts and plays a sound.</p>
